@@ -10,6 +10,7 @@ import importlib
 # ── ГОРЯЧАЯ ПЕРЕЗАГРУЗКА МОДУЛЕЙ ──
 # Порядок важен: сначала без зависимостей, потом зависимые
 import settings
+import i18n
 import data
 import logic
 import ui_shared
@@ -22,6 +23,7 @@ import screen_tasklist
 import screen_main
 
 importlib.reload(settings)
+importlib.reload(i18n)
 importlib.reload(data)
 importlib.reload(logic)
 importlib.reload(ui_shared)

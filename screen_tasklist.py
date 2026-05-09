@@ -1,14 +1,15 @@
-# screen_tasklist.py — Экран выбора оборудования
+# screen_tasklist.py — Equipment / task selection screen
 import ui
 import console
 from settings import CONFIG
 from data import DB
+from i18n import T
 from ui_shared import create_navbar, CardFactory, get_screen_width, get_selected_row_index
 from screen_work import show_work_screen
 
 
 def show_task_list(nav_view, object_name):
-    """Показывает список оборудования с чекбоксами + кнопка 'Выбрать всё'"""
+    """Shows equipment list with checkboxes + Select All button."""
     items = DB.get_items(object_name)
     sw = get_screen_width()
     _, sh = ui.get_screen_size()
@@ -18,7 +19,7 @@ def show_task_list(nav_view, object_name):
     view.background_color = CONFIG["THEME"]["bg"]
     view.flex = 'WH'
 
-    # ── DATA SOURCE С ЧЕКБОКСАМИ ──
+    # ── CHECKBOX DATA SOURCE ──
     class CheckSource(ui.ListDataSource):
         def __init__(self, items):
             super().__init__(items)
@@ -49,7 +50,7 @@ def show_task_list(nav_view, object_name):
 
             cell.content_view.add_subview(card)
 
-            # Чекбокс
+            # Checkbox icon
             check_size = 28
             check_x = card_w - 45
             check = ui.ImageView(frame=(
@@ -64,7 +65,7 @@ def show_task_list(nav_view, object_name):
                 check.tint_color = CONFIG["THEME"]["separator"]
             card.add_subview(check)
 
-            # Текст
+            # Label
             lbl = ui.Label(frame=(15, 5, check_x - 20, card_h - 10))
             lbl.text = self.items[row]
             lbl.text_color = 'white'
@@ -76,13 +77,13 @@ def show_task_list(nav_view, object_name):
 
     ds = CheckSource(items)
 
-    # ── КНОПКИ ──
+    # ── BUTTONS ──
     def start_action(s):
         selected = [ds.items[i] for i in sorted(ds.checked)]
         if selected:
             show_work_screen(nav_view, object_name, selected)
         else:
-            console.hud_alert("Выберите оборудование", "error")
+            console.hud_alert(T['select_type'], "error")
 
     def toggle_all(s):
         if len(ds.checked) == len(items):
@@ -91,15 +92,19 @@ def show_task_list(nav_view, object_name):
             ds.checked = set(range(len(items)))
         tv.reload_data()
 
+    # Use a language-aware label for "Select All"
+    _SELECT_ALL = {'ru': '☑ Выбрать всё', 'en': '☑ Select All'}
+    _lang = DB.get_setting('language', 'ru')
+    _select_all_lbl = _SELECT_ALL.get(_lang, _SELECT_ALL['ru'])
+
     nav_h = create_navbar(
         nav_view, view, object_name,
-        right_btn_text="Старт",
+        right_btn_text=T['finish'],
         right_btn_action=start_action
     )
 
-    # Кнопка "Выбрать всё"
     btn_all = ui.Button(frame=(15, nav_h + 5, sw - 30, 36))
-    btn_all.title = "☑ Выбрать всё"
+    btn_all.title = _select_all_lbl
     btn_all.font = ('<system>', 14)
     btn_all.tint_color = CONFIG["THEME"]["accent"]
     btn_all.background_color = CONFIG["THEME"]["card_bg"]
@@ -107,7 +112,7 @@ def show_task_list(nav_view, object_name):
     btn_all.action = toggle_all
     view.add_subview(btn_all)
 
-    # Таблица
+    # Table
     table_top = nav_h + 48
     tv = ui.TableView(frame=(0, table_top, sw, view.height - table_top))
     tv.flex = 'WH'

@@ -183,13 +183,25 @@ class DataManager:
             return False
         del res_dict[name]
         self.data["_settings"]["resolutions"] = res_dict
-        # Если удалили текущее — переключаем
         if self.get_current_resolution_name() == name:
             self.set_resolution(list(res_dict.keys())[0])
         else:
             self._save_to_file(self.data)
         return True
 
+    # ──────────────────────────────────────────
+    #  ОБЩИЕ НАСТРОЙКИ (ключ-значение) / GENERIC SETTINGS
+    # ──────────────────────────────────────────
 
-# Единственный экземпляр
+    def get_setting(self, key, default=None):
+        """Get an arbitrary setting value from _settings."""
+        return self.data["_settings"].get(key, default)
+
+    def set_setting(self, key, value):
+        """Save an arbitrary setting to _settings."""
+        self.data["_settings"][key] = value
+        self._save_to_file(self.data)
+
+
+# Singleton instance
 DB = DataManager()

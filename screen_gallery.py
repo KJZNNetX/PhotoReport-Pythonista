@@ -1,35 +1,29 @@
-# screen_gallery.py — Галерея фото + редактирование даты
+# screen_gallery.py — Photo gallery + date editor
 import os
 import re
 import ui
 import console
 from datetime import datetime
 from settings import CONFIG
+from i18n import T
 from logic import get_photos_for_object, update_photo_date
 from ui_shared import create_navbar, CardFactory, get_screen_width, get_selected_row_index
 
 
 def show_gallery(nav_view, object_name, work_items=None, parent_tv=None):
-    """
-    Галерея фото для объекта.
-    - Миниатюры в списке
-    - Полноэкранный просмотр
-    - Редактирование даты на фото
-    - Удаление фото с подтверждением
-    """
     sw = get_screen_width()
     _, sh = ui.get_screen_size()
 
     files = get_photos_for_object(object_name)
 
-    view = ui.View(frame=(0, 0, sw, sh), name="Галерея", background_color=CONFIG["THEME"]["bg"])
+    view = ui.View(frame=(0, 0, sw, sh), name=T['gallery'], background_color=CONFIG["THEME"]["bg"])
     view.flex = 'WH'
 
-    nav_h = create_navbar(nav_view, view, f"Фото: {object_name}")
+    nav_h = create_navbar(nav_view, view, T['photo_of'].format(object_name))
 
     if not files:
         lbl = ui.Label(frame=(0, nav_h + 50, sw, 40))
-        lbl.text = "Нет сохранённых фото"
+        lbl.text = T['no_photos']
         lbl.alignment = ui.ALIGN_CENTER
         lbl.text_color = CONFIG["THEME"]["text_secondary"]
         lbl.font = CONFIG["UI"]["FONT_BODY"]
@@ -37,38 +31,36 @@ def show_gallery(nav_view, object_name, work_items=None, parent_tv=None):
         nav_view.push_view(view)
         return
 
-    # ── ПОЛНОЭКРАННЫЙ ПРОСМОТР ──
+    # ── FULLSCREEN PREVIEW ──
     def open_fullscreen(fpath):
         v_full = ui.View(frame=(0, 0, sw, sh), background_color='black')
-        v_full.name = "Просмотр"
+        v_full.name = T['preview']
         v_full.flex = 'WH'
 
         def edit_date(s):
-            """Редактирование даты на фото"""
             try:
                 old_dt = datetime.fromtimestamp(
                     os.path.getmtime(fpath)
                 ).strftime("%d.%m.%Y %H:%M")
                 new_date = console.input_alert(
-                    "Изменить дату",
-                    "Формат: ДД.ММ.ГГГГ ЧЧ:ММ",
+                    T['edit_date'],
+                    T['date_format_hint'],
                     old_dt
                 )
                 if new_date:
                     if update_photo_date(fpath, new_date):
-                        # Обновляем preview
                         try:
                             iv.image = ui.Image.from_data(open(fpath, 'rb').read())
                         except Exception:
                             pass
-                        console.hud_alert("Дата обновлена", "success", 0.5)
+                        console.hud_alert(T['date_updated'], "success", 0.5)
             except KeyboardInterrupt:
                 pass
             except Exception as e:
-                console.alert("Ошибка", str(e), "OK")
+                console.alert(T['error'], str(e), "OK")
 
         full_nav_h = create_navbar(
-            nav_view, v_full, "Просмотр",
+            nav_view, v_full, T['preview'],
             right_btn_img='iob:compose_32',
             right_btn_action=edit_date
         )
@@ -84,19 +76,18 @@ def show_gallery(nav_view, object_name, work_items=None, parent_tv=None):
 
         nav_view.push_view(v_full)
 
-    # ── DATA SOURCE ГАЛЕРЕИ ──
+    # ── GALLERY DATA SOURCE ──
     class PhotoDataSource(ui.ListDataSource):
         def tableview_can_delete(self, tv, section, row):
             return True
 
         def tableview_delete(self, tv, section, row):
-            """Удаление фото с подтверждением"""
             fpath = self.items[row]
             try:
                 ans = console.alert(
-                    "Удаление фото",
-                    f"Удалить {os.path.basename(fpath)}?",
-                    "Удалить", "Отмена",
+                    T['delete_photo'],
+                    T['delete_photo_confirm'].format(os.path.basename(fpath)),
+                    T['delete_btn'], T['cancel_btn'],
                     hide_cancel_button=True
                 )
                 if ans != 1:
@@ -108,12 +99,10 @@ def show_gallery(nav_view, object_name, work_items=None, parent_tv=None):
 
             try:
                 os.remove(fpath)
-                # Удаляем .orig если есть
                 clean_path = fpath + ".orig"
                 if os.path.exists(clean_path):
                     os.remove(clean_path)
 
-                # Обновляем счётчики в work_items
                 if work_items:
                     fname_lower = os.path.basename(fpath).lower()
                     m = re.match(r'^(\d+)\.', fname_lower)
@@ -130,9 +119,9 @@ def show_gallery(nav_view, object_name, work_items=None, parent_tv=None):
                 if parent_tv and parent_tv.on_screen:
                     parent_tv.reload_data()
 
-                console.hud_alert("Удалено", "error", 0.5)
+                console.hud_alert(T['deleted'], "error", 0.5)
             except Exception as e:
-                console.alert("Ошибка удаления", str(e), "OK")
+                console.alert(T['error_delete'], str(e), "OK")
 
         def tableview_cell_for_row(self, tv, section, row):
             cell = ui.TableViewCell()
@@ -150,7 +139,6 @@ def show_gallery(nav_view, object_name, work_items=None, parent_tv=None):
             card.frame = (mx, 5, card_w, card_h)
             cell.content_view.add_subview(card)
 
-            # Миниатюра
             img_view = ui.ImageView(frame=(8, 8, 70, 70))
             img_view.content_mode = ui.CONTENT_SCALE_ASPECT_FILL
             img_view.corner_radius = 8
@@ -160,7 +148,6 @@ def show_gallery(nav_view, object_name, work_items=None, parent_tv=None):
                 pass
             card.add_subview(img_view)
 
-            # Имя файла
             lbl_name = ui.Label(frame=(90, 10, card_w - 100, 40))
             lbl_name.text = fname
             lbl_name.text_color = 'white'
@@ -168,7 +155,6 @@ def show_gallery(nav_view, object_name, work_items=None, parent_tv=None):
             lbl_name.number_of_lines = 2
             card.add_subview(lbl_name)
 
-            # Дата файла
             try:
                 mtime = os.path.getmtime(fpath)
                 date_str = datetime.fromtimestamp(mtime).strftime("%d.%m.%Y %H:%M")
@@ -180,7 +166,6 @@ def show_gallery(nav_view, object_name, work_items=None, parent_tv=None):
             lbl_date.font = CONFIG["UI"]["FONT_ITEM_SUB"]
             card.add_subview(lbl_date)
 
-            # Невидимая кнопка для открытия
             btn = ui.Button(frame=(0, 0, card_w, card_h))
             btn.action = lambda s, p=fpath: open_fullscreen(p)
             card.add_subview(btn)
@@ -189,9 +174,8 @@ def show_gallery(nav_view, object_name, work_items=None, parent_tv=None):
 
     ds = PhotoDataSource(files)
 
-    # Информация
     info = ui.Label(frame=(20, nav_h + 3, sw - 40, 18))
-    info.text = f"{len(files)} фото · Свайп для удаления"
+    info.text = T['photo_count_swipe'].format(len(files))
     info.font = ('<system>', 11)
     info.text_color = CONFIG["THEME"]["text_secondary"]
     info.alignment = ui.ALIGN_CENTER

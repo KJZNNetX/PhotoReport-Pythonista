@@ -1,20 +1,19 @@
-# screen_editor.py — Редактор объекта (создание / редактирование)
+# screen_editor.py — Object editor (create / edit)
 import ui
 import console
 from settings import CONFIG
 from data import DB
+from i18n import T
 from ui_shared import create_navbar, get_screen_width
 
 
 def show_editor(nav_view, object_name=None, update_callback=None):
     """
-    Экран создания/редактирования объекта.
-    Если object_name=None — создание нового (с выбором шаблона).
-    Иначе — редактирование существующего.
+    Create or edit an object.
+    object_name=None → create new (with template selection).
+    Otherwise → edit existing.
     """
     is_new = (object_name is None)
-
-    # Для нового объекта — предлагаем шаблон
     if is_new:
         _show_template_then_editor(nav_view, update_callback)
     else:
@@ -22,26 +21,25 @@ def show_editor(nav_view, object_name=None, update_callback=None):
 
 
 def _show_template_then_editor(nav_view, update_callback):
-    """Показывает выбор шаблона, затем открывает редактор"""
+    """Show template picker, then open the editor."""
     templates = CONFIG["TEMPLATES"]
     template_names = list(templates.keys())
 
     try:
         import dialogs
-        choice = dialogs.list_dialog("Шаблон", template_names)
+        choice = dialogs.list_dialog(T['template'], template_names)
         if choice is None:
-            return  # Отменили выбор
+            return
         prefill_items = templates.get(choice, [])
     except ImportError:
-        # Если dialogs недоступен — открываем пустой редактор
         prefill_items = []
 
     _show_editor_view(nav_view, None, update_callback, is_new=True, prefill_items=prefill_items)
 
 
 def _show_editor_view(nav_view, object_name, update_callback, is_new=True, prefill_items=None):
-    """Основной экран редактора"""
-    title = "Новый объект" if is_new else "Редактирование"
+    """Main editor view."""
+    title = T['new_object'] if is_new else T['edit_object']
     current_name = "" if is_new else object_name
     sw = get_screen_width()
     _, sh = ui.get_screen_size()
@@ -58,11 +56,11 @@ def _show_editor_view(nav_view, object_name, update_callback, is_new=True, prefi
     view.background_color = CONFIG["THEME"]["bg"]
     view.flex = 'WH'
 
-    # ── СОХРАНЕНИЕ ──
+    # ── SAVE ──
     def save(s):
         name = tf.text.strip()
         if not name:
-            console.hud_alert("Введите название!", "error")
+            console.hud_alert(T['name_empty_err'], "error")
             return
 
         raw = text_view.text.replace(',', '\n')
@@ -77,15 +75,14 @@ def _show_editor_view(nav_view, object_name, update_callback, is_new=True, prefi
             if update_callback:
                 update_callback()
             nav_view.pop_view()
-        # Если не ok — DB уже показал ошибку через hud_alert
 
-    # ── УДАЛЕНИЕ ──
+    # ── DELETE ──
     def delete(s):
         try:
             ans = console.alert(
-                "Удаление",
-                f"Удалить «{current_name}»?",
-                "Удалить", "Отмена",
+                T['delete_title'],
+                T['delete_confirm'].format(current_name),
+                T['delete_btn'], T['cancel_btn'],
                 hide_cancel_button=True
             )
             if ans == 1:
@@ -96,28 +93,28 @@ def _show_editor_view(nav_view, object_name, update_callback, is_new=True, prefi
         except KeyboardInterrupt:
             pass
 
-    # Навбар
+    # Navbar
     if is_new:
         nav_h = create_navbar(nav_view, view, title,
-                              right_btn_text="Готово",
+                              right_btn_text=T['save'],
                               right_btn_action=save)
     else:
         nav_h = create_navbar(nav_view, view, title,
-                              right_btn_text="Готово",
+                              right_btn_text=T['save'],
                               right_btn_action=save,
                               right_btn2_img='iob:trash_b_32',
                               right_btn2_action=delete)
 
-    # ── ПОЛЕ НАЗВАНИЯ ──
+    # ── NAME FIELD ──
     lbl_name = ui.Label(frame=(20, nav_h + 15, sw - 40, 18))
-    lbl_name.text = "НАЗВАНИЕ ОБЪЕКТА"
+    lbl_name.text = T['items_section'].replace('ITEMS LIST', T['object_name'].upper()).replace('СПИСОК ПУНКТОВ', T['object_name'].upper())
     lbl_name.font = CONFIG["UI"]["FONT_SECTION"]
     lbl_name.text_color = CONFIG["THEME"]["text_secondary"]
     view.add_subview(lbl_name)
 
     tf = ui.TextField(frame=(15, nav_h + 38, sw - 30, 46))
     tf.text = current_name
-    tf.placeholder = "Например: ПС 500 кВ..."
+    tf.placeholder = T['object_name_ph']
     tf.background_color = CONFIG["THEME"]["card_bg"]
     tf.text_color = 'white'
     tf.corner_radius = 10
@@ -125,13 +122,12 @@ def _show_editor_view(nav_view, object_name, update_callback, is_new=True, prefi
     tf.bordered = False
     tf.clear_button_mode = 'always'
     tf.keyboard_appearance = 'dark'
-    # Внутренний отступ слева
     tf.left_view = ui.View(frame=(0, 0, 12, 46))
     view.add_subview(tf)
 
-    # ── ПОЛЕ ОБОРУДОВАНИЯ ──
+    # ── ITEMS FIELD ──
     lbl_items = ui.Label(frame=(20, nav_h + 95, sw - 40, 18))
-    lbl_items.text = "ОБОРУДОВАНИЕ (каждое с новой строки)"
+    lbl_items.text = T['items_section']
     lbl_items.font = CONFIG["UI"]["FONT_SECTION"]
     lbl_items.text_color = CONFIG["THEME"]["text_secondary"]
     view.add_subview(lbl_items)

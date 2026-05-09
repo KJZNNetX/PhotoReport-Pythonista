@@ -1,31 +1,25 @@
-# screen_stats.py — Экран статистики
+# screen_stats.py — Statistics screen
 import ui
 from settings import CONFIG
+from i18n import T
 from logic import get_statistics
 from ui_shared import create_navbar, CardFactory, get_screen_width
 
 
 def show_stats(nav_view):
-    """
-    Экран статистики:
-    - Общее кол-во фото
-    - Объём на диске
-    - Кол-во объектов с фото
-    - По каждому объекту: фото, размер, последняя дата
-    """
     sw = get_screen_width()
     _, sh = ui.get_screen_size()
 
     stats = get_statistics()
 
     view = ui.View(frame=(0, 0, sw, sh))
-    view.name = "Статистика"
+    view.name = T['statistics']
     view.background_color = CONFIG["THEME"]["bg"]
     view.flex = 'WH'
 
-    nav_h = create_navbar(nav_view, view, "Статистика")
+    nav_h = create_navbar(nav_view, view, T['statistics'])
 
-    # ── СВОДНАЯ КАРТОЧКА ──
+    # ── SUMMARY CARD ──
     mx = CONFIG["UI"]["SIDE_MARGIN"]
     card_w = sw - mx * 2
     summary_h = 90
@@ -34,7 +28,7 @@ def show_stats(nav_view):
     summary_card.frame = (mx, nav_h + 10, card_w, summary_h)
     view.add_subview(summary_card)
 
-    # Три метрики в ряд
+    # Three metrics in a row
     col_w = card_w // 3
 
     def add_metric(x, value, label):
@@ -52,11 +46,11 @@ def show_stats(nav_view):
         desc_lbl.alignment = ui.ALIGN_CENTER
         summary_card.add_subview(desc_lbl)
 
-    add_metric(0, stats["total_photos"], "Фото")
-    add_metric(col_w, len(stats["objects"]), "Объектов")
-    add_metric(col_w * 2, f'{stats["total_size_mb"]}', "МБ")
+    add_metric(0,          stats["total_photos"],       T['photos'])
+    add_metric(col_w,      len(stats["objects"]),       T['objects_count'])
+    add_metric(col_w * 2,  f'{stats["total_size_mb"]}', T['mb'])
 
-    # Разделители вертикальные
+    # Vertical separators
     sep1 = ui.View(frame=(col_w - 0.5, 15, 1, summary_h - 30))
     sep1.background_color = CONFIG["THEME"]["separator"]
     summary_card.add_subview(sep1)
@@ -65,15 +59,15 @@ def show_stats(nav_view):
     sep2.background_color = CONFIG["THEME"]["separator"]
     summary_card.add_subview(sep2)
 
-    # ── ЗАГОЛОВОК СЕКЦИИ ──
+    # ── SECTION HEADER ──
     section_y = nav_h + summary_h + 25
     lbl_section = ui.Label(frame=(20, section_y, sw - 40, 18))
-    lbl_section.text = "ПО ОБЪЕКТАМ"
+    lbl_section.text = T['by_objects']
     lbl_section.font = CONFIG["UI"]["FONT_SECTION"]
     lbl_section.text_color = CONFIG["THEME"]["text_secondary"]
     view.add_subview(lbl_section)
 
-    # ── ТАБЛИЦА ОБЪЕКТОВ ──
+    # ── OBJECTS TABLE ──
     class StatsDataSource(ui.ListDataSource):
         def __init__(self, objects):
             names = [o["name"] for o in objects]
@@ -95,7 +89,6 @@ def show_stats(nav_view):
             card.frame = (mx, 5, card_w, card_h)
             cell.content_view.add_subview(card)
 
-            # Название
             lbl = ui.Label(frame=(15, 8, card_w - 110, 30))
             lbl.text = obj["name"]
             lbl.font = CONFIG["UI"]["FONT_ITEM_TITLE"]
@@ -103,15 +96,15 @@ def show_stats(nav_view):
             lbl.number_of_lines = 2
             card.add_subview(lbl)
 
-            # Детали
-            detail_text = f'{obj["count"]} фото · {obj["size_mb"]} МБ · {obj["last_date"]}'
+            detail_text = T['photo_detail'].format(
+                obj["count"], obj["size_mb"], obj["last_date"]
+            )
             sub = ui.Label(frame=(15, 40, card_w - 30, 20))
             sub.text = detail_text
             sub.font = CONFIG["UI"]["FONT_ITEM_SUB"]
             sub.text_color = CONFIG["THEME"]["text_secondary"]
             card.add_subview(sub)
 
-            # Счётчик фото справа
             cnt = ui.Label(frame=(card_w - 60, 0, 50, card_h))
             cnt.text = str(obj["count"])
             cnt.font = CONFIG["UI"]["FONT_COUNT"]
@@ -121,10 +114,7 @@ def show_stats(nav_view):
 
             return cell
 
-    if stats["objects"]:
-        ds = StatsDataSource(stats["objects"])
-    else:
-        ds = StatsDataSource([])
+    ds = StatsDataSource(stats["objects"]) if stats["objects"] else StatsDataSource([])
 
     table_top = section_y + 25
     tv = ui.TableView(frame=(0, table_top, sw, sh - table_top))
@@ -139,7 +129,7 @@ def show_stats(nav_view):
 
     if not stats["objects"]:
         empty_lbl = ui.Label(frame=(0, table_top + 30, sw, 30))
-        empty_lbl.text = "Нет фото — начните съёмку"
+        empty_lbl.text = T['no_photos_start']
         empty_lbl.alignment = ui.ALIGN_CENTER
         empty_lbl.text_color = CONFIG["THEME"]["text_secondary"]
         empty_lbl.font = CONFIG["UI"]["FONT_BODY"]

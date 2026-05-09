@@ -1,5 +1,7 @@
 # 📷 PhotoReport — Приложение для фотоотчётов (Pythonista 3 / iOS)
 
+*Read this in [English](README_EN.md)*
+
 Мобильное приложение для создания структурированных фотоотчётов прямо с iPhone.  
 Разработано для работы в **Pythonista 3** на iOS.
 

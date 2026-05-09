@@ -1,10 +1,11 @@
-# screen_work.py — Экран съёмки (camera loop)
+# screen_work.py — Shooting screen (camera loop)
 import ui
 import threading
 import time
 import photos
 import console
 from settings import CONFIG
+from i18n import T
 from logic import process_and_save, export_to_zip
 from ui_shared import (
     create_navbar, ModernWorkDataSource,
@@ -14,10 +15,10 @@ from ui_shared import (
 
 def show_work_screen(nav_view, object_name, items):
     """
-    Экран съёмки.
-    Тап по оборудованию → камера (циклически до отмены).
-    Кнопка «Галерея» → просмотр фото.
-    Кнопка «Финиш» → ZIP-экспорт + возврат на главную.
+    Shooting screen.
+    Tap on equipment → camera loop (repeats until cancelled).
+    Gallery button → view photos.
+    Finish button → ZIP export + return to main screen.
     """
     sw = get_screen_width()
     _, sh = ui.get_screen_size()
@@ -27,31 +28,26 @@ def show_work_screen(nav_view, object_name, items):
     ]
 
     view = ui.View(frame=(0, 0, sw, sh))
-    view.name = "Съёмка"
+    view.name = T['shoot']
     view.background_color = CONFIG["THEME"]["bg"]
     view.flex = 'WH'
 
-    # ── СЧЁТЧИК В ШАПКЕ ──
+    # ── TOTAL COUNTER IN HEADER ──
     total_label = ui.Label()
-    total_label.text = "Всего: 0"
+    total_label.text = T['total'].format(0)
     total_label.font = ('<system-bold>', 13)
     total_label.text_color = CONFIG["THEME"]["success"]
     total_label.alignment = ui.ALIGN_CENTER
 
     def update_total():
         total = sum(item['cnt'] for item in work_items)
-        total_label.text = f"Всего: {total}"
+        total_label.text = T['total'].format(total)
 
-    # ── КНОПКИ НАВИГАЦИИ ──
+    # ── NAV BUTTONS ──
     def finish_action(s):
-        # Блокируем кнопку, чтобы не нажали дважды
         s.enabled = False
-        console.hud_alert("Готовим ZIP...", "success", 1.0)
-        
-        # Плавно закрываем 2 экрана подряд с помощью рекурсивной функции
+        console.hud_alert(T['preparing_zip'], "success", 1.0)
         pop_to_root(nav_view, levels=2)
-        
-        # Даем время на анимации и запускаем архивацию
         ui.delay(lambda: export_to_zip(object_name), 0.8)
 
     def gallery_action(s):
@@ -59,18 +55,18 @@ def show_work_screen(nav_view, object_name, items):
         show_gallery(nav_view, object_name, work_items, tv)
 
     nav_h = create_navbar(
-        nav_view, view, f"Съёмка: {object_name}",
-        right_btn_text="Финиш",
+        nav_view, view, f"{T['shoot']}: {object_name}",
+        right_btn_text=T['finish'],
         right_btn_action=finish_action,
         right_btn2_img='iob:images_32',
         right_btn2_action=gallery_action,
     )
 
-    # Счётчик под навбаром
+    # Counter below navbar
     total_label.frame = (15, nav_h + 3, sw - 30, 20)
     view.add_subview(total_label)
 
-    # ── ТАБЛИЦА ──
+    # ── TABLE ──
     ds = ModernWorkDataSource(work_items)
     table_top = nav_h + 28
     tv = ui.TableView(frame=(0, table_top, sw, view.height - table_top))
@@ -81,16 +77,16 @@ def show_work_screen(nav_view, object_name, items):
     tv.separator_style = 'none'
     tv.row_height = CONFIG["UI"]["ROW_HEIGHT"]
 
-    # ── CAMERA LOOP (в отдельном потоке) ──
+    # ── CAMERA LOOP (background thread) ──
     def camera_loop(item):
-        """Циклическая съёмка: камера открывается снова после каждого снимка"""
+        """Cyclic shooting: camera reopens after each shot."""
         while True:
             if not tv.on_screen:
                 break
             try:
                 img = photos.capture_image()
                 if img is None:
-                    break  # Пользователь нажал «Отмена» в камере
+                    break  # User cancelled camera
 
                 success = process_and_save(img, object_name, item['real'], item['n'])
                 if success:
@@ -101,12 +97,11 @@ def show_work_screen(nav_view, object_name, items):
                             update_total()
                     ui.delay(refresh, 0)
 
-                # Освобождаем память и вызываем сборщик мусора
                 del img
                 import gc
                 gc.collect()
 
-                time.sleep(0.5)  # Пауза между съёмками
+                time.sleep(0.5)
             except Exception as e:
                 print(f"Camera error: {e}")
                 break
